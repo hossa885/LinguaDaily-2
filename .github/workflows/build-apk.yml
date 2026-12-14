@@ -1,0 +1,53 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "Published LinguaDaily web app URL"
+        required: false
+        default: "https://ais-pre-rz6vfuok2sqchfh3ltuwl6-599024891097.europe-west2.run.app"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build Debug APK
+        working-directory: android
+        env:
+          APP_URL: ${{ github.event.inputs.app_url || 'https://ais-pre-rz6vfuok2sqchfh3ltuwl6-599024891097.europe-west2.run.app' }}
+        run: gradle :app:assembleDebug --no-daemon --console=plain
+
+      - name: Rename APK artifact
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk LinguaDaily-2.apk
+
+      - name: Upload LinguaDaily-2 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinguaDaily-2-debug-apk
+          path: LinguaDaily-2.apk
