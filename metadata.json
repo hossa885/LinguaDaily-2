@@ -1,0 +1,6 @@
+{
+  "name": "GitHub Workbench",
+  "description": "GitHub-Integration für OAuth-Anmeldung, Repository-Browser, direkte Code-Commits und Pull Requests.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
