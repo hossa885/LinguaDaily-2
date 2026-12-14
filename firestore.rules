@@ -1,0 +1,96 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'didywa900@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidUsageEvent(data) {
+      return data.keys().hasAll([
+          'visitorId',
+          'sessionId',
+          'action',
+          'language',
+          'level',
+          'platform',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visitorId',
+          'sessionId',
+          'action',
+          'language',
+          'level',
+          'platform',
+          'createdAt'
+        ]) &&
+        data.visitorId is string &&
+        data.visitorId.size() >= 8 &&
+        data.visitorId.size() <= 64 &&
+        data.visitorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sessionId is string &&
+        data.sessionId.size() >= 8 &&
+        data.sessionId.size() <= 64 &&
+        data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.action is string &&
+        data.action.size() <= 32 &&
+        data.action in [
+          'app_opened',
+          'language_selected',
+          'lesson_loaded',
+          'audio_played',
+          'idiom_viewed',
+          'speak_practiced',
+          'more_opened'
+        ] &&
+        data.language is string &&
+        data.language.size() >= 2 &&
+        data.language.size() <= 16 &&
+        data.language.matches('^[a-zA-Z\\-]+$') &&
+        data.level is string &&
+        data.level.size() == 2 &&
+        data.level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+        data.platform is string &&
+        data.platform.size() <= 20 &&
+        data.platform in ['android_app', 'mobile_web', 'desktop_web'] &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    // Health-check document (connection verification only, read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Usage tracking events: append-only creation from any app visitor,
+    // strictly schema-validated; reading/listing/deleting restricted to verified admin.
+    match /usage_events/{eventId} {
+      allow get: if isAdmin() && isValidId(eventId);
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidUsageEvent(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+  }
+}

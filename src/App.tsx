@@ -15,6 +15,7 @@ import {
 import { languageNameOf, type Level, type Register } from './data/languages';
 import type { IdiomRecord } from './data/idioms';
 import { WebSpeechEngine } from './lib/speech';
+import { trackUsage } from './lib/usageTracking';
 import {
   HistoryScreen,
   IdiomScreen,
@@ -66,6 +67,42 @@ export default function App() {
   useEffect(() => {
     return () => speech.stop();
   }, [speech]);
+
+  useEffect(() => {
+    void trackUsage('app_opened', {
+      language: store.language,
+      level: store.level,
+      dedupeKey: 'app_opened',
+    });
+    // Track once per session on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (playing) {
+      void trackUsage('audio_played', {
+        language: store.language,
+        level: store.level,
+        cooldownMs: 25000,
+      });
+    }
+  }, [playing, store.language, store.level]);
+
+  useEffect(() => {
+    if (tab === 'idiom' && store.language) {
+      void trackUsage('idiom_viewed', {
+        language: store.language,
+        level: store.level,
+        dedupeKey: `idiom:${todayIsoDate()}:${store.language}`,
+      });
+    } else if (tab === 'more' && store.language) {
+      void trackUsage('more_opened', {
+        language: store.language,
+        level: store.level,
+        dedupeKey: `more:${store.language}:${store.level}`,
+      });
+    }
+  }, [tab, store.language, store.level]);
 
   const loadDailyLesson = useCallback(
     async (currentStore: StoredProfile, forceReload = false) => {
@@ -156,6 +193,11 @@ export default function App() {
       };
 
       setLesson(built);
+      void trackUsage('lesson_loaded', {
+        language: code,
+        level: currentStore.level,
+        dedupeKey: `lesson:${today}:${code}:${currentStore.level}:${currentStore.register}`,
+      });
       setStore((prev) => {
         const updatedHistory = addLessonToHistory(prev.history, built);
         const next = { ...prev, history: updatedHistory };
@@ -188,6 +230,11 @@ export default function App() {
     saveStore(next);
     setStore(next);
     setSelectingLanguage(false);
+    void trackUsage('language_selected', {
+      language: code,
+      level,
+      cooldownMs: 2000,
+    });
     loadDailyLesson(next, true);
   };
 

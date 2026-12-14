@@ -30,6 +30,8 @@ import {
 } from '../data/dailyWord';
 import { evaluatePronunciation, type PronunciationResult } from '../lib/pronunciation';
 import { getSpeechRecognitionCtor, type SpeechStep, type WebSpeechEngine } from '../lib/speech';
+import { trackUsage } from '../lib/usageTracking';
+import { UsageTrackingPanel } from './UsageTrackingPanel';
 
 // ------------------------------------------------------------------ Shared UI
 
@@ -851,6 +853,11 @@ export function SpeakScreen({
         }
         setResult(evaluatePronunciation(target, alts));
         setListening(false);
+        void trackUsage('speak_practiced', {
+          language: lesson.lang,
+          level: lesson.level,
+          cooldownMs: 15000,
+        });
       };
 
       rec.onerror = (ev) => {
@@ -1046,6 +1053,11 @@ export function SpeakScreen({
                 e.preventDefault();
                 if (!manualText.trim()) return;
                 setResult(evaluatePronunciation(target, [manualText.trim()]));
+                void trackUsage('speak_practiced', {
+                  language: lesson.lang,
+                  level: lesson.level,
+                  cooldownMs: 15000,
+                });
               }}
               className="space-y-2.5"
             >
@@ -1176,8 +1188,7 @@ function SentenceCard({
       onClick={() => {
         if (state.status === 'ok') {
           const steps: SpeechStep[] = [
-            { text: state.word, lang: code },
-            { text: state.sentence, lang: code },
+            { text: joinSpeechParts(state.word, state.sentence), lang: code },
           ];
           if (code !== 'en') steps.push({ text: sentence, lang: 'en' });
           speech.play(steps, false);
@@ -1214,40 +1225,68 @@ export function HistoryScreen({
   history: Lesson[];
   onOpen: (lesson: Lesson) => void;
 }) {
+  const [showTracking, setShowTracking] = useState(false);
+
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-3xl font-bold text-white">History</h1>
-        <p className="text-sm text-white/65">
-          Words and sentences you have received
-        </p>
+      <div className="flex gap-2">
+        {[
+          { tracking: false, label: 'History' },
+          { tracking: true, label: 'Nutzung' },
+        ].map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => setShowTracking(item.tracking)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+              showTracking === item.tracking
+                ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
+                : 'bg-white/5 border-white/20 text-white/80 hover:bg-white/10'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
-      {history.length === 0 ? (
-        <p className="text-sm text-white/70">
-          Nothing here yet. Your lessons will appear in this list.
-        </p>
+      {showTracking ? (
+        <UsageTrackingPanel />
       ) : (
-        <div className="space-y-3">
-          {history.map((l) => (
-            <GlassCard
-              key={`${l.lang}-${l.enWord}-${l.level}-${l.register}`}
-              onClick={() => onOpen(l)}
-            >
-              <div className="text-[11px] tracking-widest uppercase text-[#FFC857] font-semibold">
-                {l.langName}
-              </div>
-              <div className="text-xl font-bold text-white mt-0.5">{l.word}</div>
-              <div className="text-sm text-white/85 mt-0.5">1. {l.sentence}</div>
-              {l.sentence2 && (
-                <div className="text-sm text-white/80 mt-0.5">2. {l.sentence2}</div>
-              )}
-              <div className="text-xs text-[#5CE1C6]/90 mt-1.5">
-                {l.enWord} - {l.enSentence}
-              </div>
-            </GlassCard>
-          ))}
-        </div>
+        <>
+          <div>
+            <h1 className="text-3xl font-bold text-white">History</h1>
+            <p className="text-sm text-white/65">
+              Words and sentences you have received
+            </p>
+          </div>
+
+          {history.length === 0 ? (
+            <p className="text-sm text-white/70">
+              Nothing here yet. Your lessons will appear in this list.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {history.map((l) => (
+                <GlassCard
+                  key={`${l.lang}-${l.enWord}-${l.level}-${l.register}`}
+                  onClick={() => onOpen(l)}
+                >
+                  <div className="text-[11px] tracking-widest uppercase text-[#FFC857] font-semibold">
+                    {l.langName}
+                  </div>
+                  <div className="text-xl font-bold text-white mt-0.5">{l.word}</div>
+                  <div className="text-sm text-white/85 mt-0.5">1. {l.sentence}</div>
+                  {l.sentence2 && (
+                    <div className="text-sm text-white/80 mt-0.5">2. {l.sentence2}</div>
+                  )}
+                  <div className="text-xs text-[#5CE1C6]/90 mt-1.5">
+                    {l.enWord} - {l.enSentence}
+                  </div>
+                </GlassCard>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

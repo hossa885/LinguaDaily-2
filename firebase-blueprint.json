@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "UsageEvent": {
+      "title": "UsageEvent",
+      "description": "Single anonymous usage event recorded when someone opens or interacts with LinguaDaily.",
+      "type": "object",
+      "properties": {
+        "visitorId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous random browser or device identifier."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous per-session identifier."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "app_opened",
+            "language_selected",
+            "lesson_loaded",
+            "audio_played",
+            "idiom_viewed",
+            "speak_practiced",
+            "more_opened"
+          ],
+          "description": "Action performed in the app."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Target language code or 'unset'."
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"],
+          "description": "Selected CEFR level."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android_app", "mobile_web", "desktop_web"],
+          "description": "Client platform where the usage occurred."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-verified timestamp of the event."
+        }
+      },
+      "required": [
+        "visitorId",
+        "sessionId",
+        "action",
+        "language",
+        "level",
+        "platform",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/usage_events/{eventId}": {
+      "schema": { "$ref": "#/entities/UsageEvent" },
+      "description": "Append-only anonymous usage events readable and deletable only by the verified app administrator."
+    }
+  }
+}
