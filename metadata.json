@@ -1,0 +1,6 @@
+{
+  "name": "IdiomAtlas",
+  "description": "Dreisprachige Idiom-Plattform für deutsche, englische und arabische Redewendungen mit Bedeutung, Kontext und Übersetzung.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
