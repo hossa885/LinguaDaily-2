@@ -179,8 +179,8 @@ async function startServer() {
     const vitePromise = createViteServer({
       server: {
         middlewareMode: true,
-        hmr: disableHmr ? false : ({ server } as any),
-        ws: { server },
+        hmr: (disableHmr ? false : { server }) as any,
+        ws: { server } as any,
       },
       appType: 'spa',
     }).then((vite) => {
