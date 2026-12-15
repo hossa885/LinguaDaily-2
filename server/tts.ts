@@ -80,7 +80,7 @@ const LANGUAGE_HINTS: Record<string, string> = {
 };
 
 export type TtsResult =
-  | { ok: true; audioBase64: string; mimeType: string }
+  | { ok: true; audioBase64: string; mimeType: string; rateLimited?: false; retryAfterSeconds?: 0 }
   | { ok: false; rateLimited: boolean; retryAfterSeconds: number };
 
 function parseRateLimit(err: unknown): { isRateLimit: boolean; retrySeconds: number } {
