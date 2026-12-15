@@ -126,7 +126,7 @@ app.post('/api/tts', async (req: Request, res: Response) => {
   }
 
   const audio = await synthesizeSpeech({ text, lang, female });
-  if (!audio.ok) {
+  if (audio.ok === false) {
     if (audio.rateLimited) {
       res.status(429).json({
         error: 'Speech synthesis quota temporarily reached.',
@@ -179,8 +179,8 @@ async function startServer() {
     const vitePromise = createViteServer({
       server: {
         middlewareMode: true,
-        hmr: disableHmr ? false : { server },
-        ws: { server },
+        hmr: (disableHmr ? false : { server }) as any,
+        ws: { server } as any,
       },
       appType: 'spa',
     }).then((vite) => {
