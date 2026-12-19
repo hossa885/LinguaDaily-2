@@ -782,6 +782,7 @@ export function SpeakScreen({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<PronunciationResult | null>(null);
   const [manualText, setManualText] = useState('');
+  const micRequestRef = useRef(0);
   const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(
     null,
   );
@@ -802,6 +803,7 @@ export function SpeakScreen({
     : '';
 
   useEffect(() => {
+    micRequestRef.current += 1;
     recognitionRef.current?.abort();
     recognitionRef.current = null;
     setListening(false);
@@ -812,14 +814,17 @@ export function SpeakScreen({
 
   useEffect(() => {
     return () => {
+      micRequestRef.current += 1;
       recognitionRef.current?.abort();
     };
   }, []);
 
-  const handleMicTap = () => {
+  const handleMicTap = async () => {
     if (!lesson || !target) return;
     if (listening) {
+      micRequestRef.current += 1;
       recognitionRef.current?.stop();
+      recognitionRef.current = null;
       setListening(false);
       return;
     }
@@ -835,14 +840,24 @@ export function SpeakScreen({
     speech.stop();
     setErrorMsg(null);
     setResult(null);
+    const requestId = ++micRequestRef.current;
+    setListening(true);
 
     try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      }
+
+      if (requestId !== micRequestRef.current) return;
+
       const rec = new Ctor();
       rec.lang = lesson.lang;
       rec.interimResults = false;
       rec.maxAlternatives = 5;
 
       rec.onresult = (ev) => {
+        if (requestId !== micRequestRef.current) return;
         const alts: string[] = [];
         for (let i = 0; i < ev.results.length; i++) {
           const res = ev.results[i];
@@ -861,24 +876,35 @@ export function SpeakScreen({
       };
 
       rec.onerror = (ev) => {
+        if (requestId !== micRequestRef.current) return;
         setListening(false);
         setErrorMsg(
           ev.error === 'not-allowed'
-            ? 'Microphone permission is needed to check your pronunciation.'
+            ? 'Microphone access is blocked. Allow microphone access for LinguaDaily in your browser or device settings, then try again.'
             : `Speech recognition error (${ev.error}). Try again or use text check below.`,
         );
       };
 
       rec.onend = () => {
+        if (requestId !== micRequestRef.current) return;
         setListening(false);
+        recognitionRef.current = null;
       };
 
       recognitionRef.current = rec;
-      setListening(true);
       rec.start();
-    } catch {
+    } catch (error) {
+      if (requestId !== micRequestRef.current) return;
       setListening(false);
-      setErrorMsg('Could not start speech recognition in this browser.');
+      recognitionRef.current = null;
+      const errorName = error instanceof DOMException ? error.name : '';
+      setErrorMsg(
+        errorName === 'NotAllowedError' || errorName === 'SecurityError'
+          ? 'Microphone access is blocked. Allow microphone access for LinguaDaily in your browser or device settings, then try again.'
+          : errorName === 'NotFoundError' || errorName === 'NotReadableError'
+            ? 'No microphone is available. Connect or enable a microphone, then try again.'
+            : 'Could not start speech recognition in this browser.',
+      );
     }
   };
 
@@ -951,7 +977,9 @@ export function SpeakScreen({
               onClick={() => {
                 if (playing) speech.stop();
                 else {
+                  micRequestRef.current += 1;
                   recognitionRef.current?.abort();
+                  recognitionRef.current = null;
                   setListening(false);
                   speech.play([{ text: target, lang: lesson.lang }], false);
                 }
